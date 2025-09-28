@@ -1,0 +1,34 @@
+import streamlit as st
+import asyncio
+import json
+import websockets
+
+WS_URL = "wss://stream.bybit.com/v5/public/spot"
+SYMBOL = "USDTIDR"
+
+st.set_page_config(page_title="Bybit USDT/IDR Orderbook", layout="wide")
+st.title("📊 Monitor Orderbook Bybit USDT/IDR")
+
+best_bid_box = st.empty()
+best_ask_box = st.empty()
+spread_box = st.empty()
+
+async def connect():
+    async with websockets.connect(WS_URL) as ws:
+        sub = {"op": "subscribe", "args": [f"orderbook.1.{SYMBOL}"]}
+        await ws.send(json.dumps(sub))
+
+        while True:
+            msg = await ws.recv()
+            obj = json.loads(msg)
+            if obj.get("type") in ["snapshot", "delta"]:
+                data = obj["data"]
+                if "b" in data and "a" in data:
+                    bid = float(data["b"][0][0])
+                    ask = float(data["a"][0][0])
+                    spread = ask - bid
+                    best_bid_box.write(f"**Best Bid:** Rp {bid:,.2f}")
+                    best_ask_box.write(f"**Best Ask:** Rp {ask:,.2f}")
+                    spread_box.write(f"**Spread:** Rp {spread:,.2f}")
+
+asyncio.run(connect())
